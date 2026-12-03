@@ -768,14 +768,39 @@ underscore."
       (:unknown-transport
        (acp-invalid-params "~A is not an MCP transport." (json-get server "type"))))))
 
-(-> acp-name-value-pairs (t) list)
-(defun acp-name-value-pairs (entries)
-  "Return received env variable or header ENTRIES as (NAME . VALUE) pairs."
+(-> acp-name-value-pairs (t &key (:strict-p boolean) (:label string)) list)
+(defun acp-name-value-pairs (entries &key strict-p (label "name/value"))
+  "Return received env variable or header ENTRIES as (NAME . VALUE) pairs.
+
+By default, skip malformed entries and share the strings. With STRICT-P,
+accept NIL, a vector other than a string, or a proper list. Require a
+nonempty string name and a string value in each object, and copy both
+strings. Invalid input signals Invalid Params, using LABEL for diagnostics."
+  (when (and strict-p
+             (not (or (and (vectorp entries) (not (stringp entries)))
+                      (and (listp entries)
+                           (handler-case (list-length entries)
+                             (type-error () nil))))))
+    (acp-invalid-params "MCP ~A must be an array." label))
   (loop for entry in (json-sequence->list entries)
-        when (and (json-object-p entry)
-                  (stringp (json-get entry "name"))
-                  (stringp (json-get entry "value")))
-        collect (cons (json-get entry "name") (json-get entry "value"))))
+        for object-p = (json-object-p entry)
+        for name = (when object-p (json-get entry "name" :absent))
+        for value = (when object-p (json-get entry "value" :absent))
+        for pair-p = (and (stringp name) (stringp value))
+        when strict-p
+          do (cond
+               ((not object-p)
+                (acp-invalid-params "Each MCP ~A entry must be an object." label))
+               ((eq name ':absent)
+                (acp-invalid-params "MCP server field name is required."))
+               ((eq value ':absent)
+                (acp-invalid-params "MCP server field value is required."))
+               ((not (and pair-p (plusp (length name))))
+                (acp-invalid-params "MCP ~A entries must contain string name and value." label)))
+        when pair-p
+          collect (if strict-p
+                      (cons (copy-seq name) (copy-seq value))
+                      (cons name value))))
 
 
 ;;;; -- Session Updates --

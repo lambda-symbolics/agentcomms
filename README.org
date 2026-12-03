@@ -60,6 +60,13 @@ configuration options, MCP server configurations, capabilities, and the
 session updates (=ACP-UPDATE-AGENT-MESSAGE=, =ACP-UPDATE-TOOL-CALL=,
 =ACP-UPDATE-PLAN=, and the rest).
 
+Decode received MCP =env= or =headers= entries with =ACP-NAME-VALUE-PAIRS=.
+Pass =:STRICT-P T= when accepting client-supplied configuration to reject
+malformed entries with Invalid Params and copy the name and value strings.
+The result is an alist in input order, including repeated names and empty
+values. Missing or null arrays yield =NIL=. Omit =:STRICT-P= to skip
+malformed entries and share the original strings.
+
 * Writing an agent
 
 Subclass =ACP-AGENT=, specialize the generic functions you support, and
